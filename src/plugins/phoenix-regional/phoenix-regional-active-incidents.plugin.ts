@@ -96,7 +96,7 @@ export function decodeUnits(units: string | undefined | null): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, hex) => safeFromCodePoint(Number.parseInt(hex, 16)))
     .replace(/&#(\d+);/g, (_, dec) => safeFromCodePoint(Number.parseInt(dec, 10)))
     .replace(/&([a-z]+);/gi, (match, name) => NAMED_ENTITIES[name.toLowerCase()] ?? match)
-    .replace(/ /g, ' ') // non-breaking space
+    .replace(/\u00a0/g, ' ') // non-breaking space
     .replace(/[‐‑]/g, '-') // hyphen / non-breaking hyphen
     .replace(/\s+/g, ' ')
     .trim();

@@ -58,6 +58,13 @@ export function parseFaaDurationMinutes(text?: string): number | null {
  * Normalize a parsed XML node that may be a single object or an array into an
  * array.
  */
+/**
+ * One record of the FAA airport-status feed: parsed XML with no schema, read
+ * field by field and checked where used.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped parsed XML
+type FaaRecord = any;
+
 function toArray<T>(node: T | T[] | undefined): T[] {
   if (node === undefined || node === null) return [];
   return Array.isArray(node) ? node : [node];
@@ -188,7 +195,7 @@ export class FAAAirportStatusPlugin extends BasePlugin {
 
       for (const delayType of toArray(root.Delay_type)) {
         // Ground stops
-        for (const p of toArray<any>(delayType.Ground_Stop_List?.Program)) {
+        for (const p of toArray<FaaRecord>(delayType.Ground_Stop_List?.Program)) {
           const a = this.buildAirportAlert(p?.ARPT, nearby, 'Ground Stop', 'severe', updateTime, {
             reason: p?.Reason,
             endTime: p?.End_Time,
@@ -196,7 +203,7 @@ export class FAAAirportStatusPlugin extends BasePlugin {
           if (a) alerts.push(a);
         }
         // Ground delay programs
-        for (const g of toArray<any>(delayType.Ground_Delay_List?.Ground_Delay)) {
+        for (const g of toArray<FaaRecord>(delayType.Ground_Delay_List?.Ground_Delay)) {
           const avg = parseFaaDurationMinutes(g?.Avg);
           const risk: RiskLevel = avg !== null && avg >= 90 ? 'severe' : avg !== null && avg >= 45 ? 'high' : 'moderate';
           const a = this.buildAirportAlert(g?.ARPT, nearby, 'Ground Delay Program', risk, updateTime, {
@@ -207,7 +214,7 @@ export class FAAAirportStatusPlugin extends BasePlugin {
           if (a) alerts.push(a);
         }
         // Arrival/departure delays
-        for (const d of toArray<any>(delayType.Arrival_Departure_Delay_List?.Delay)) {
+        for (const d of toArray<FaaRecord>(delayType.Arrival_Departure_Delay_List?.Delay)) {
           const ad = d?.Arrival_Departure;
           const maxMin = parseFaaDurationMinutes(ad?.Max);
           const risk: RiskLevel = maxMin !== null && maxMin >= 60 ? 'high' : maxMin !== null && maxMin >= 30 ? 'moderate' : 'low';
@@ -221,7 +228,7 @@ export class FAAAirportStatusPlugin extends BasePlugin {
           if (a) alerts.push(a);
         }
         // Closures
-        for (const c of toArray<any>(delayType.Airport_Closure_List?.Airport)) {
+        for (const c of toArray<FaaRecord>(delayType.Airport_Closure_List?.Airport)) {
           const a = this.buildAirportAlert(c?.ARPT, nearby, 'Airport Closure', 'extreme', updateTime, {
             reason: c?.Reason,
             start: c?.Start,
