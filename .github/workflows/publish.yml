@@ -1,0 +1,80 @@
+# Publish @vigilisai/local-risk-alert-feed to npm with **trusted publishing (OIDC)**: no npm token and no
+# npm login. GitHub mints a short-lived credential for this run, npm checks it
+# against the trusted publisher configured on the package, and it dies with the
+# job. Copied from vigilis-api's publish-sdk.yml (2026-12-02), when the shared
+# npm token expired and nobody could sign in to npmjs to replace it.
+#
+# ── One step on npmjs before the first run ────────────────────────────────────
+# The package page → Settings → Trusted Publisher → GitHub Actions:
+#   organization/user  vigilis-ai
+#   repository         local-risk-alert-feed
+#   workflow           publish.yml
+# Tick **Allow `npm publish`** (off by default; without it a run can only stage
+# a publish for a person to approve). It needs a signed-in person with a
+# security key. Renaming this file breaks the connection.
+#
+# ── Using it ──────────────────────────────────────────────────────────────────
+# It does not bump the version or commit. Bump package.json, commit, push, then:
+#   gh workflow run publish.yml -R vigilis-ai/local-risk-alert-feed -f dry_run=false
+#
+# Provenance is off: it needs a public package, and this one is restricted.
+name: Publish
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: Build and pack, but do not publish
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  id-token: write # mints the OIDC credential npm trusts
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '22.x' # trusted publishing needs Node >= 22.14.0
+          cache: 'npm'
+
+      # Every dependency is public, so the install needs no token.
+      - name: Install
+        run: npm ci
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      # Node 22 bundles npm 10; trusted publishing needs npm >= 11.5.1. Upgraded
+      # only after the install, so the install runs under the npm that wrote the
+      # lockfile. Pinned to a major, as in vigilis-api.
+      - name: Upgrade npm
+        run: |
+          npm install -g npm@12
+          npm --version
+
+      - name: Publish
+        env:
+          NPM_CONFIG_PROVENANCE: false
+        run: |
+          VER=$(node -p "require('./package.json').version")
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            npm publish --dry-run
+            echo "DRY RUN: @vigilisai/local-risk-alert-feed@$VER was not published."
+          else
+            npm publish
+          fi
+          echo "- @vigilisai/local-risk-alert-feed@$VER, dry run: ${{ inputs.dry_run }}" >> "$GITHUB_STEP_SUMMARY"

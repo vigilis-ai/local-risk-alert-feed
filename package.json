@@ -2,6 +2,10 @@
   "name": "@vigilisai/local-risk-alert-feed",
   "version": "3.0.1",
   "description": "TypeScript library for aggregating local risk alerts from multiple data sources via a plugin system",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/vigilis-ai/local-risk-alert-feed.git"
+  },
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
   "types": "./dist/types/index.d.ts",
