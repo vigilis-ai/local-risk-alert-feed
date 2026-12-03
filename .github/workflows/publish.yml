@@ -27,10 +27,19 @@ on:
         description: Build and pack, but do not publish
         type: boolean
         default: false
+      registries:
+        description: Where to publish (both is the default; one alone backfills or works around an outage)
+        type: choice
+        default: both
+        options:
+          - both
+          - npm
+          - github
 
 permissions:
   contents: read
   id-token: write # mints the OIDC credential npm trusts
+  packages: write # GitHub Packages, the second registry
 
 concurrency:
   group: publish
@@ -66,7 +75,13 @@ jobs:
           npm install -g npm@12
           npm --version
 
-      - name: Publish
+      # Two registries, each attempted whatever happened to the other, so one
+      # provider's outage never blocks a release. The job fails afterwards if
+      # either did.
+      - name: Publish to npm
+        id: npm
+        if: inputs.registries != 'github'
+        continue-on-error: true
         env:
           NPM_CONFIG_PROVENANCE: false
         run: |
@@ -78,3 +93,17 @@ jobs:
             npm publish
           fi
           echo "- @vigilisai/local-risk-alert-feed@$VER, dry run: ${{ inputs.dry_run }}" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish to GitHub Packages
+        id: github
+        if: inputs.registries != 'npm'
+        continue-on-error: true
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: scripts/publish-github-packages.sh . local-risk-alert-feed ${{ inputs.dry_run && '--dry-run' || '' }}
+
+      - name: Fail if a registry failed
+        if: steps.npm.outcome == 'failure' || steps.github.outcome == 'failure'
+        run: |
+          echo "::error::npm: ${{ steps.npm.outcome }}, GitHub Packages: ${{ steps.github.outcome }}. Re-run with registries set to the one that failed."
+          exit 1
