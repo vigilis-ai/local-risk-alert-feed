@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [3.0.2] - 2026-12-07
+
+### Fixed
+- **Installed dependencies carry the latest security fixes.** `cross-spawn` 7.1.2 (GHSA-ghv9-86vm-4v8m) and in-range `fast-xml-parser` updates; no change to the API.
+
+### Changed
+- **Published from GitHub Actions with npm trusted publishing**, to npm and GitHub Packages, and the package now names its repository.
+
 ## [3.0.1] - 2026-10-29
 
 ### Fixed
